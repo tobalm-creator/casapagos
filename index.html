@@ -36,6 +36,8 @@
   --q-hora:#6FC3DD; --q-dia:#F0B45A; --q-dormida:#B3A6F0; --q-transporte:#8CCB68; --q-otro:#EE9CCB; color-scheme:dark}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
+/* Dos toques rápidos = dos toques (sin zoom del celular) */
+*{touch-action:manipulation}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:20px;line-height:1.35;margin:0;font-weight:500}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -195,18 +197,25 @@ input[type=time].text,input[type=date]{-webkit-appearance:none;appearance:none;m
 .dato-monto{min-height:72px;border-radius:12px;border:2px solid var(--accent);background:var(--surface);font-size:44px;font-weight:700;text-align:center;padding:0 14px;width:100%}
 .dato-monto.vacio{font-size:22px;color:var(--warn);border-color:var(--warn);font-family:var(--f-body)}
 .leyendo{text-align:center;font-size:20px;color:var(--muted);margin:0}
-/* Pagos y préstamos */
+/* Pagar y préstamos */
 .pagar.al-dia{opacity:.8}
-.pago-h{border-top:1px solid var(--line)}
-.pago-h:first-of-type{border-top:0}
-.pago-h-head{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border:0;padding:10px 0;text-align:left;color:var(--ink)}
-.pago-h-head span{display:flex;flex-direction:column;min-width:0}
-.pago-h-head small{font-size:16px;color:var(--muted)}
-.pago-h-head .num{font-size:26px}
-.pago-h-det{padding:0 0 12px;display:flex;flex-direction:column;gap:8px}
-.prest{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
-.prest span{display:flex;flex-direction:column;min-width:0}
-.prest small{font-size:16px;color:var(--muted)}
+.pr-tit{display:flex;flex-direction:column;min-width:0}
+.pr-tit small{font-size:17px;color:var(--muted)}
+.barra{height:14px;border-radius:999px;background:var(--line);overflow:hidden}
+.barra i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.cuotas{display:flex;flex-direction:column}
+.cuota-fila{display:grid;grid-template-columns:minmax(0,1fr) auto 22px;align-items:center;gap:10px;padding:10px 2px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;width:100%;font-size:19px}
+button.cuota-fila{grid-template-columns:minmax(0,1fr) auto 22px 22px}
+.cuota-fila:first-child{border-top:0}
+.cf-fecha{display:flex;flex-direction:column;white-space:nowrap;min-width:0}
+.cf-fecha small{font-size:15px;font-weight:700;color:var(--muted)}
+.cuota-fila b{font-size:22px;text-align:right;white-space:nowrap}
+.cf-ok{font-style:normal;font-weight:700;color:var(--accent);text-align:center}
+.cuota-fila .ico{width:20px;height:20px;color:var(--owner)}
+.cuota-fila.cero b,.cuota-fila.cero .cf-fecha small{color:var(--warn)}
+.cuota-fila.prox{background:var(--bg);border-radius:12px;padding:10px 8px;margin-bottom:4px}
+.mes-sel{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mes-sel b{font-size:28px}
 .emp{display:flex;flex-direction:column;gap:10px;padding:14px 0;border-top:2px solid var(--line)}
 .emp:first-of-type{border-top:0;padding-top:0}
 .clave-emp{margin:0;font-size:19px}
@@ -254,7 +263,12 @@ const hoy=()=>ymd(new Date());
 const parseYmd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
 const addDays=(s,n)=>{const d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d)};
 const mesActual=()=>hoy().slice(0,7);
-const mesMenos=(m,n)=>{let y=+m.slice(0,4),mm=+m.slice(5,7)-n;while(mm<1){mm+=12;y--}return y+'-'+String(mm).padStart(2,'0')};
+const mesMas=(m,n)=>{const x=+m.slice(0,4)*12+ +m.slice(5,7)-1+n,y=Math.floor(x/12);return y+'-'+String(x-y*12+1).padStart(2,'0')};
+const mesMenos=(m,n)=>mesMas(m,-n);
+const mesCorto=m=>new Date(+m.slice(0,4),+m.slice(5,7)-1,1).toLocaleDateString('es',{month:'short'}).replace('.','');
+const fMes=m=>m?mesCorto(m)+' '+m.slice(0,4):'';      // "dic 2026"
+const fMes1=m=>'1 '+fMes(m);                         // "1 dic 2026"
+
 const nomMes=m=>{const s=new Date(+m.slice(0,4),+m.slice(5,7)-1,1).toLocaleDateString('es',{month:'long'});return s[0].toUpperCase()+s.slice(1)};
 const nomMesA=m=>nomMes(m)+(m.slice(0,4)!==hoy().slice(0,4)?' '+m.slice(0,4):'');
 const fDia=s=>{const d=parseYmd(s),w=d.toLocaleDateString('es',{weekday:'long'});return w[0].toUpperCase()+w.slice(1)+' '+d.getDate()+' '+d.toLocaleDateString('es',{month:'short'}).replace('.','')};
@@ -335,7 +349,7 @@ const S={
   tab:'revisar',ajustes:false,mes:new Date().getDate()<=15?mesMenos(mesActual(),1):mesActual(),
   login:'',loginError:null,entrando:false,
   form:null,teclado:null,verFoto:null,rechazar:null,confirm:null,undoIds:null,
-  ajPago:{},prT:null,abiertos:{},
+  prT:null,prDesde:null,abiertos:{},
 };
 if(!S.clave)S.srv=null;
 const esDueno=()=>!!(S.clave&&S.srv&&S.srv.rol==='dueno');
@@ -386,7 +400,7 @@ async function sync(){
 }
 function salirCon(msg){
   S.clave=null;S.srv=null;S.entrando=false;S.login='';S.loginError=msg||null;S.ajustes=false;
-  S.form=null;S.teclado=null;S.verFoto=null;S.rechazar=null;S.ajPago={};
+  S.form=null;S.teclado=null;S.verFoto=null;S.rechazar=null;
   LS.del('casa:clave');LS.del('casa:srv');scrollTo(0,0);
 }
 setInterval(()=>{if(!document.hidden&&S.clave)sync()},30000);
@@ -421,19 +435,16 @@ function vista(){
         v.regs=v.regs.filter(r=>r.id!==d.ref);
         const r=v.regs.find(x=>x.rev===d.ref);
         if(r){r.estado='pend';r.rev='';r.motivo='';r.horas=r.horasAnotadas??r.horas;r.valor=valorEst(r,v.tarifa)}
-        (v.prestamos||[]).forEach(p=>{const i=p.lista.findIndex(x=>x.id===d.ref);if(i>=0){p.saldo=r2(p.saldo-p.lista[i].monto);p.lista.splice(i,1)}});
-        if(v.pagos)v.pagos=v.pagos.filter(p=>p.id!==d.ref);
+        if(v.prestamos)v.prestamos=v.prestamos.filter(p=>p.id!==d.ref);
         break}
       case'revisar':{const r=regPor(d.ref);if(r){r.estado=d.ok?'ok':'no';r.motivo=d.motivo||'';r.rev=e.id;if(d.ok&&d.horas)r.horas=d.horas;r.valor=valorEst(r,v.tarifa)}break}
       case'empleado':{if(!v.empleados)break;const x=v.empleados.find(y=>y.id===d.id);
-        if(x)Object.keys(d).forEach(k=>{if(k!=='hc')x[k]=d[k]});else v.empleados.push({id:d.id,n:d.n,clave:d.clave,sueldo:d.sueldo||0,salida:d.salida||'17:00'});
+        if(x)Object.keys(d).forEach(k=>{if(k!=='hc')x[k]=d[k]});else v.empleados.push({id:d.id,n:d.n,clave:d.clave,salida:d.salida||'17:00'});
         if(d.n)v.nomT[d.id]=d.n;v.empleados.sort((a,b)=>String(a.n).localeCompare(String(b.n)));break}
       case'empleado_quitar':if(v.empleados)v.empleados=v.empleados.filter(x=>x.id!==d.id);break;
       case'tarifa':Object.keys(d).forEach(k=>{if(k in v.tarifa)v.tarifa[k]=d[k]});break;
-      case'prestamo':{if(!v.prestamos)break;let p=v.prestamos.find(x=>x.t===d.t);
-        if(!p){p={t:d.t,n:v.nomT[d.t],saldo:0,cuota:0,lista:[]};v.prestamos.push(p)}
-        p.lista.push({id:e.id,fecha:d.fecha,monto:d.monto,cuota:d.cuota,nota:d.nota||'',pagado:0});p.saldo=r2(p.saldo+d.monto);p.cuota=r2(p.cuota+Math.min(d.cuota,d.monto));break}
-      case'pago':{const P=(v.pagar||[]).find(x=>x.t===d.t&&x.mes===d.mes);if(P)P.enviando=true;break}
+      case'prestamo':if(v.prestamos)v.prestamos.push({id:e.id,t:d.t,n:v.nomT[d.t],monto:d.monto,cuota:Math.min(d.cuota,d.monto),desde:d.desde,fecha:d.fecha,nota:d.nota||'',ajustes:{}});break;
+      case'cuota':{const p=(v.prestamos||[]).find(x=>x.id===d.ref);if(p)p.ajustes=Object.assign({},p.ajustes,{[d.mes]:d.monto});break}
     }
   }
   return v;
@@ -454,6 +465,7 @@ function render(){
   el.innerHTML=!S.clave||(!V&&S.entrando)?vLogin():!V?vCargando():S.ajustes?vAjustes(V):esDueno()?(S.tab==='pagar'?vPagar(V):S.tab==='prestamos'?vPrestamos(V):vRevisar(V)):vEmpleado(V);
   Object.keys(escrito).forEach(id=>{const x=document.getElementById(id);if(x&&x.closest('#view')&&!borrar.has(id))x.value=escrito[id]});
   borrar.clear();
+  if(document.getElementById('prMeses'))mesesPrestamo();
   renderSheet(V);
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty)render()},0));
@@ -505,7 +517,6 @@ function tagEstado(r){
   if(r.sinEnviar)return'<span class="tag pend">Sin enviar</span>';
   if(r.estado==='pend')return'<span class="tag pend">Por revisar</span>';
   if(r.estado==='no')return'<span class="tag no">No aprobado</span>';
-  if(r.pago)return'<span class="tag pagado">Pagado</span>';
   return r.porDueno?'<span class="tag ok">Anotado</span>':'<span class="tag ok">Aprobado</span>';
 }
 function detalleReg(r,tu){
@@ -518,7 +529,7 @@ function detalleReg(r,tu){
 function itemReg(V,r,o){
   const Q=QUE[r.que]||QUE.hora,img=fotoDe(r,300),det=detalleReg(r,!o.dueno);
   let acc='';
-  if(o.dueno&&!r.pago&&!r.sinEnviar){
+  if(o.dueno&&!r.sinEnviar){
     if(r.porDueno)acc=btnConf('borrar:'+r.id,'reg-borrar',r.id,`${ico('basura')}Borrar`,'Sí, borrar','chico');
     else if(r.rev)acc=`<button class="btn chico" data-act="rev-cambiar" data-id="${r.id}">${ico('deshacer')}Volver a revisar</button>`;
   }
@@ -552,13 +563,12 @@ function vEmpleado(V){
       <div class="stat good"><span class="num plata">${plata(aprob)}</span><span>aprobado</span></div>
       <div class="stat ${pend?'warn':''}"><span class="num">${pend}</span><span>por revisar</span></div>
     </div>
-    ${V.prestamo&&V.prestamo.saldo>0?`<p class="linea"><span>${ico('bolsa')}Préstamo: te quedan</span><b>${plata(V.prestamo.saldo)}</b></p><p class="small">Cada mes se descuentan ${plata(V.prestamo.cuota)} de tu pago.</p>`:''}
   </section>
   <section class="card">
     <h2>${ico('lista')}Lo que anotaste</h2>
     ${meses.length?meses.map(m=>`<p class="mes-tit">${nomMesA(m)}</p>${regs.filter(r=>r.fecha.slice(0,7)===m).map(r=>itemReg(V,r,{})).join('')}`).join(''):'<p class="small">Todavía nada. Toca un botón de arriba cada vez que tengas una hora extra, un día extra, un transporte u otro gasto.</p>'}
   </section>
-  ${V.pagos&&V.pagos.length?`<section class="card"><h2>${ico('billete')}Pagos que recibiste</h2>${V.pagos.map(p=>vPagoHecho(V,p,false)).join('')}</section>`:''}`;
+  ${(V.prestamos||[]).map(p=>tarjetaPrestamo(V,p,false)).join('')}`;
 }
 
 /* ---------- dueño: revisar ---------- */
@@ -566,7 +576,7 @@ function vRevisar(V){
   const T=V.tarifa,pend=V.regs.filter(r=>r.estado==='pend').sort((a,b)=>a.fecha<b.fecha?-1:a.fecha>b.fecha?1:(a.hc||0)-(b.hc||0));
   const sinEmp=!(V.empleados||[]).length,sinValores=!T.hora&&!T.dia&&!T.dormida;
   return`
-  ${sinEmp?`<section class="card owner"><h2>${ico('persona')}Primero, tus empleados</h2><p class="small">Agrega a cada empleado con su sueldo y su hora normal de salida, y pon cuánto pagas por hora extra, día extra y día con dormida.</p><button class="btn owner wide" data-act="ajustes">${ico('ajustes')}Ir a Ajustes</button></section>`
+  ${sinEmp?`<section class="card owner"><h2>${ico('persona')}Primero, tus empleados</h2><p class="small">Agrega a cada empleado con su hora normal de salida, y pon cuánto pagas por hora extra, día extra y día con dormida.</p><button class="btn owner wide" data-act="ajustes">${ico('ajustes')}Ir a Ajustes</button></section>`
     :sinValores?`<p class="note">Falta poner cuánto pagas por hora extra, día extra y día con dormida. <button class="btn chico" data-act="ajustes">Ir a Ajustes</button></p>`:''}
   <h2>${ico('revisar')}Por revisar${pend.length?` <span class="badge">${pend.length}</span>`:''}</h2>
   ${pend.length?pend.map(r=>tarjetaRevisar(V,r)).join(''):`<div class="empty">${ico('listo')}Todo revisado</div>`}
@@ -601,105 +611,104 @@ function vRevisados(V){
     ${l.length?l.map(r=>itemReg(V,r,{dueno:true})).join(''):`<p class="small">Nada en ${nomMes(S.mes).toLowerCase()}.</p>`}</section>`;
 }
 
-/* ---------- dueño: pagar ---------- */
-/* Lo que se le paga a uno, con lo que el dueño cambió en la pantalla (sueldo o cuota). Igual que porPagar_ del programa. */
-function calcPago(P){
-  const k=P.t+'|'+P.mes,o=S.ajPago[k]||{};
-  const sueldo=o.sueldo!==undefined?o.sueldo:P.sueldo;
-  const bruto=r2(sueldo+P.vHoras+P.vDias+P.vDorm+P.transporte+(P.otros||0));
-  const cuotaQ=o.cuota!==undefined?o.cuota:P.cuotaSug;
-  const cuota=r2(Math.max(0,Math.min(cuotaQ,P.saldo,bruto)));
-  const monto=r2(bruto-cuota);
-  return Object.assign({},P,{k,sueldo,bruto,cuota,monto,nada:!(monto>0)&&!P.regs.length&&!(cuota>0),cambioS:o.sueldo!==undefined,cambioC:o.cuota!==undefined});
-}
+/* ---------- dueño: pagar (solo para saber cuánto ganó cada uno en extras; la app no registra pagos) ---------- */
 function vPagar(V){
   if(V.mes!==S.mes)return`${chipsMes()}<div class="empty">Cargando ${nomMes(S.mes).toLowerCase()}…</div>`;
-  const cs=(V.pagar||[]).map(calcPago);
-  const falta=r2(cs.reduce((a,c)=>a+(c.nada?0:c.monto),0));
-  const pagosMes=(V.pagos||[]).filter(p=>p.mes===S.mes);
-  const pagado=r2(pagosMes.reduce((a,p)=>a+(+p.monto||0),0));
-  const enCola=miCola().some(e=>e.tipo!=='pago');
+  const cs=V.pagar||[],total=r2(cs.reduce((a,c)=>a+(+c.total||0),0)),pend=cs.reduce((a,c)=>a+(c.pendientes||0),0);
   return`${chipsMes()}
   <div class="stats">
-    <div class="stat ${falta?'warn':'good'}"><span class="num plata">${plata(falta)}</span><span>falta pagar</span></div>
-    <div class="stat"><span class="num plata">${plata(pagado)}</span><span>ya pagado</span></div>
+    <div class="stat good"><span class="num plata">${plata(total)}</span><span>extras de ${nomMes(S.mes).toLowerCase()}</span></div>
+    <div class="stat ${pend?'warn':''}"><span class="num">${pend}</span><span>por revisar</span></div>
   </div>
-  ${enCola?'<p class="note">Guardando cambios… Espera a que arriba diga "Guardado ✓" para pagar.</p>':''}
-  ${cs.map(c=>tarjetaPagar(V,c,enCola)).join('')||'<div class="empty">Todavía no hay empleados.</div>'}
-  ${pagosMes.length?`<section class="card"><h2>${ico('billete')}Pagos de ${nomMes(S.mes).toLowerCase()}</h2>${pagosMes.map(p=>vPagoHecho(V,p,true)).join('')}</section>`:''}`;
+  ${cs.map(c=>tarjetaPagar(V,c)).join('')||'<div class="empty">Todavía no hay empleados.</div>'}
+  <p class="small centro">Solo lo aprobado de ${nomMes(S.mes).toLowerCase()}. Los préstamos van aparte.</p>`;
 }
 const linea=(txt,v)=>`<p class="linea"><span>${txt}</span><b>${plata(v)}</b></p>`;
-function tarjetaPagar(V,c,enCola){
-  const T=V.tarifa,L=[],ya=c.pagados||[];
-  if(c.sueldoBase>0||c.cambioS)L.push(`<button class="linea btn-linea" data-act="pago-sueldo" data-id="${esc(c.k)}"><span>Sueldo${c.cambioS?' (cambiado)':''} ${ico('lapiz')}</span><b>${plata(c.sueldo)}</b></button>`);
-  if(c.horas)L.push(linea(`Horas extra: ${fHoras(c.horas)} × ${plata(T.hora)}`,c.vHoras));
-  if(c.dias)L.push(linea(`Días extra: ${c.dias} × ${plata(T.dia)}`,c.vDias));
-  if(c.dorm)L.push(linea(`Días con dormida: ${c.dorm} × ${plata(T.dormida)}`,c.vDorm));
-  if(c.nTrans)L.push(linea(`Transporte (${c.nTrans})`,c.transporte));
-  if(c.nOtros)L.push(linea(`Otros gastos (${c.nOtros})`,c.otros));
-  if(c.saldo>0)L.push(`<button class="linea btn-linea" data-act="pago-cuota" data-id="${esc(c.k)}"><span>Préstamo (debe ${plata(c.saldo)}) ${ico('lapiz')}</span><b>− ${plata(c.cuota)}</b></button>`);
-  return`<article class="card pagar ${c.nada?'al-dia':''}">
-    <div class="card-head"><b class="nombre">${esc(c.n)}</b><b class="num grande-plata">${plata(c.nada?0:c.monto)}</b></div>
-    ${c.nada?`<p class="small">${ya.length?`Al día: ya se le pagó ${ya.map(p=>plata(p.monto)).join(' + ')}.`:'Nada por pagar.'}${c.pendientes?` Tiene ${c.pendientes} por revisar.`:''}</p>`:`
-    <div>${L.join('')}<p class="linea total"><span>A pagar</span><b>${plata(c.monto)}</b></p></div>
-    ${c.pendientes?`<p class="note">${c.pendientes} por revisar de ${esc(c.n)}. <button class="btn chico" data-act="tab" data-id="revisar">Revisar</button></p>`:''}
-    ${c.viejos?`<p class="small">Incluye ${c.viejos===1?'1 cosa':c.viejos+' cosas'} de meses anteriores que aprobaste después.</p>`:''}
-    ${ya.length?`<p class="small">Ya se le pagó ${ya.map(p=>plata(p.monto)).join(' + ')} este mes. Esto es lo que aprobaste después.</p>`:''}
-    ${c.enviando?'<p class="note">Enviando el pago…</p>':`<div class="btns col">
-      <button class="btn" data-act="copiar-detalle" data-id="${esc(c.k)}">${ico('compartir')}Mandar por WhatsApp</button>
-      ${S.confirm==='pagar:'+c.k?`<button class="btn si grande" data-act="pagar" data-id="${esc(c.k)}" data-si="1">Sí, ya le pagué ${plata(c.monto)}</button>`
-        :`<button class="btn primary grande" data-act="pagar" data-id="${esc(c.k)}" ${enCola?'disabled':''}>${ico('billete')}Ya le pagué ${plata(c.monto)}</button>`}
-    </div>`}`}
-  </article>`;
-}
-function lineasPago(p){
-  const L=[];
-  if(p.sueldo)L.push(['Sueldo',p.sueldo]);
-  if(p.horas)L.push([`Horas extra: ${fHoras(p.horas)} × ${plata(p.th)}`,p.vHoras]);
-  if(p.dias)L.push([`Días extra: ${p.dias} × ${plata(p.td)}`,p.vDias]);
-  if(p.dorm)L.push([`Días con dormida: ${p.dorm} × ${plata(p.tn)}`,p.vDorm]);
-  if(p.nTrans)L.push([`Transporte (${p.nTrans})`,p.transporte]);
-  if(p.nOtros)L.push([`Otros gastos (${p.nOtros})`,p.otros]);
-  if(p.cuota)L.push([`Préstamo`,-p.cuota]);
+/* Las líneas de un mes: horas, días, dormidas, transporte y otros gastos */
+function lineasMes(c,T){
+  const L=[],x=(n,v,t)=>t&&r2(n*t)===r2(v)?` × ${plata(t)}`:'';
+  if(c.horas)L.push([`Horas extra: ${fHoras(c.horas)}${x(c.horas,c.vHoras,T.hora)}`,c.vHoras]);
+  if(c.dias)L.push([`Días extra: ${c.dias}${x(c.dias,c.vDias,T.dia)}`,c.vDias]);
+  if(c.dorm)L.push([`Días con dormida: ${c.dorm}${x(c.dorm,c.vDorm,T.dormida)}`,c.vDorm]);
+  if(c.nTrans)L.push([`Transporte (${c.nTrans})`,c.transporte]);
+  if(c.nOtros)L.push([`Otros gastos (${c.nOtros})`,c.otros]);
   return L;
 }
-function vPagoHecho(V,p,dueno){
-  const k='p'+p.id,ab=S.abiertos[k];
-  return`<div class="pago-h">
-    <button class="pago-h-head" data-act="abrir" data-id="${k}"><span><b>${dueno?esc(V.nomT[p.t]||'?')+' · ':''}${nomMesA(p.mes)}</b><small>Pagado el ${esc(fCuando(p.h))} ${ab?'▴':'▾'}</small></span><b class="num">${plata(p.monto)}</b></button>
-    ${ab?`<div class="pago-h-det">${lineasPago(p).map(([a,b])=>`<p class="linea"><span>${a}</span><b>${b<0?'− ':''}${plata(Math.abs(b))}</b></p>`).join('')}<p class="linea total"><span>Total</span><b>${plata(p.monto)}</b></p>
-      ${dueno?`<div class="btns"><button class="btn chico" data-act="copiar-pago" data-id="${p.id}">${ico('compartir')}Mandar por WhatsApp</button>${btnConf('deshacer-pago:'+p.id,'deshacer-pago',p.id,`${ico('deshacer')}Deshacer pago`,'Sí, deshacer el pago','chico')}</div>`:''}</div>`:''}
-  </div>`;
+function tarjetaPagar(V,c){
+  const L=lineasMes(c,V.tarifa);
+  return`<article class="card pagar ${L.length?'':'al-dia'}">
+    <div class="card-head"><b class="nombre">${esc(c.n)}</b><b class="num grande-plata">${plata(c.total)}</b></div>
+    ${L.length?`<div>${L.map(([a,b])=>linea(a,b)).join('')}<p class="linea total"><span>A pagar</span><b>${plata(c.total)}</b></p></div>`:`<p class="small">Nada aprobado en ${nomMes(c.mes).toLowerCase()}.</p>`}
+    ${c.pendientes?`<p class="note">${c.pendientes} por revisar de ${esc(c.n)}. <button class="btn chico" data-act="tab" data-id="revisar">Revisar</button></p>`:''}
+    ${c.tarde?`<p class="small">${c.tarde===1?'1 de estas cosas la aprobaste':c.tarde+' de estas cosas las aprobaste'} después de fin de mes.</p>`:''}
+    ${L.length?`<button class="btn wide" data-act="copiar-detalle" data-id="${esc(c.t)}">${ico('compartir')}Mandar por WhatsApp</button>`:''}
+  </article>`;
 }
 function textoPago(nombre,mes,lineas,total){
-  return`*Casa Pagos* · ${nombre}\n${nomMesA(mes)}\n\n`+lineas.map(([a,b])=>`${a}: ${b<0?'− ':''}${plata(Math.abs(b))}`).join('\n')+`\n\n*Total: ${plata(total)}*`;
+  return`*Casa Pagos* · ${nombre}\nExtras de ${nomMesA(mes).toLowerCase()}\n\n`+lineas.map(([a,b])=>`${a}: ${plata(b)}`).join('\n')+`\n\n*Total: ${plata(total)}*`;
 }
 
-/* ---------- dueño: préstamos ---------- */
+/* ---------- préstamos: un registro aparte, una cuota el día 1 de cada mes ---------- */
+/* Igual que cuotas_ del programa: las cuotas desde "desde" hasta este mes (o hasta que termine), con los meses cambiados */
+function cuotasDe(p){
+  const hasta=mesActual(),aj=p.ajustes||{},valor=m=>aj[m]!==undefined?+aj[m]:+p.cuota,filas=[];
+  let pagado=0,m=p.desde,n=0;
+  while(m<=hasta&&pagado<p.monto&&n++<600){const v=r2(Math.min(valor(m),p.monto-pagado));filas.push({mes:m,monto:v,cambiada:aj[m]!==undefined});pagado=r2(pagado+v);m=mesMas(m,1)}
+  const saldo=r2(p.monto-pagado);
+  let termina=filas.length?filas[filas.length-1].mes:'',s=saldo,t=m;n=0;
+  while(s>0&&n++<600){s=r2(s-Math.min(valor(t),s));termina=t;t=mesMas(t,1)}
+  if(s>0)termina='';
+  return{filas,pagado,saldo,termina,proxima:saldo>0?{mes:m,monto:r2(Math.min(valor(m),saldo))}:null};
+}
+function tarjetaPrestamo(V,p,dueno){
+  const c=cuotasDe(p),k='pr'+p.id,todas=S.abiertos[k],filas=c.filas.slice().reverse(),ver=todas?filas:filas.slice(0,6);
+  const pct=p.monto>0?Math.min(100,Math.round(c.pagado/p.monto*100)):0;
+  const fila=(f,prox)=>{
+    const nota=prox?'próxima':f.monto===0?'no se descontó':f.cambiada?'cambiada':'';
+    const cuerpo=`<span class="cf-fecha">${esc(fMes1(f.mes))}${nota?`<small>${nota}</small>`:''}</span><b class="num">${plata(f.monto)}</b><i class="cf-ok" aria-hidden="true">${!prox&&f.monto>0?'✓':''}</i>`;
+    return dueno?`<button class="cuota-fila ${f.monto===0?'cero':''} ${prox?'prox':''}" data-act="pr-cuota" data-id="${esc(p.id)}" data-mes="${f.mes}">${cuerpo}${ico('lapiz')}</button>`
+      :`<div class="cuota-fila ${f.monto===0?'cero':''} ${prox?'prox':''}">${cuerpo}</div>`;
+  };
+  return`<section class="card prestamo">
+    <div class="card-head"><span class="pr-tit"><b class="nombre">${dueno?esc(p.n||V.nomT[p.t]||'?'):'Tu préstamo'}</b>${p.nota?`<small>${esc(p.nota)}</small>`:''}</span>${c.saldo>0?'':'<span class="tag ok">Pagado</span>'}</div>
+    <div class="stats">
+      <div class="stat ${c.saldo>0?'warn':'good'}"><span class="num plata">${plata(c.saldo)}</span><span>${dueno?'le queda':'te queda'}</span></div>
+      <div class="stat"><span class="num plata">${plata(c.pagado)}</span><span>pagado</span></div>
+    </div>
+    <div class="barra" role="img" aria-label="Pagado ${pct}%"><i style="width:${pct}%"></i></div>
+    <p class="small">Prestado ${plata(p.monto)} · ${plata(p.cuota)} al mes desde ${esc(fMes(p.desde))}${c.saldo>0&&c.termina?` · termina en ${esc(fMes(c.termina))}`:''}</p>
+    <div class="cuotas">
+      ${c.proxima?fila(c.proxima,true):''}
+      ${ver.map(f=>fila(f,false)).join('')||`<p class="small">Todavía ninguna cuota.</p>`}
+    </div>
+    ${filas.length>6?`<button class="btn chico wide" data-act="abrir" data-id="${k}">${todas?'Ver menos':'Ver las '+filas.length+' cuotas'}</button>`:''}
+    ${dueno?`<p class="small">Toca un mes para cambiarlo (por ejemplo a $0 si ese mes no se descontó).</p>
+    ${btnConf('quitar-pr:'+p.id,'quitar-prestamo',p.id,`${ico('basura')}Quitar préstamo`,'Sí, quitar este préstamo','chico')}`:''}
+  </section>`;
+}
 function vPrestamos(V){
-  const emps=V.empleados||[],t=emps.some(e=>e.id===S.prT)?S.prT:null;
+  const emps=V.empleados||[],t=emps.some(e=>e.id===S.prT)?S.prT:null,desde=S.prDesde||mesMas(mesActual(),1);
   return`<section class="card owner">
     <h2>${ico('bolsa')}Nuevo préstamo</h2>
     ${emps.length?`<div class="label">¿A quién?</div><div class="chips">${emps.map(e=>`<button class="chip" data-act="pr-t" data-id="${e.id}" aria-pressed="${e.id===t}">${esc(e.n)}</button>`).join('')}</div>
     <div class="dos">
       <label class="campo"><span>¿Cuánto le prestas?</span><input class="text num" id="prMonto" inputmode="decimal" placeholder="$" autocomplete="off"></label>
-      <label class="campo"><span>Descuento al mes</span><input class="text num" id="prCuota" inputmode="decimal" placeholder="$" autocomplete="off"></label>
+      <label class="campo"><span>Cuota al mes</span><input class="text num" id="prCuota" inputmode="decimal" placeholder="$" autocomplete="off"></label>
     </div>
-    <p class="small" id="prMeses">Cada mes, al pagarle, se descuenta la cuota hasta que termine.</p>
+    <div class="label">Primera cuota</div>
+    <div class="mes-sel"><button class="arrow" data-act="pr-desde" data-m="-1" aria-label="Mes anterior">‹</button><b class="num">${esc(fMes1(desde))}</b><button class="arrow" data-act="pr-desde" data-m="1" aria-label="Mes siguiente">›</button></div>
+    <p class="small" id="prMeses">La cuota se anota sola el día 1 de cada mes. No se resta de los extras: es solo para llevar la cuenta.</p>
     <label class="campo"><span>Nota (opcional)</span><input class="text" id="prNota" placeholder="Para qué fue" autocomplete="off"></label>
     <button class="btn owner wide grande" data-act="prestar">${ico('listo')}Anotar préstamo</button>`
     :'<p class="small">Primero agrega a tus empleados en Ajustes.</p>'}
   </section>
-  ${(V.prestamos||[]).map(p=>`<section class="card">
-    <div class="card-head"><b class="nombre">${esc(p.n||V.nomT[p.t]||'?')}</b>${p.saldo>0?`<b class="num grande-plata">${plata(p.saldo)}</b>`:'<span class="tag ok">Pagado</span>'}</div>
-    ${p.saldo>0?`<p class="small">Le quedan ${plata(p.saldo)}. Se le descuentan ${plata(p.cuota)} cada mes.</p>`:''}
-    ${p.lista.slice().reverse().map(x=>`<div class="prest"><span><b>${plata(x.monto)} · ${esc(fDia(x.fecha))}</b><small>${x.nota?esc(x.nota)+' · ':''}cuota ${plata(x.cuota)} · descontado ${plata(x.pagado)}${x.pagado>=x.monto?' ✓':''}</small></span>${x.pagado>0?'':btnConf('quitar-pr:'+x.id,'quitar-prestamo',x.id,'Quitar','Sí, quitar','chico')}</div>`).join('')}
-  </section>`).join('')}`;
+  ${(V.prestamos||[]).map(p=>tarjetaPrestamo(V,p,true)).join('')}`;
 }
 function mesesPrestamo(){
   const m=+(document.getElementById('prMonto')||{}).value,c=+(document.getElementById('prCuota')||{}).value,el=document.getElementById('prMeses');
   if(!el)return;
-  el.textContent=m>0&&c>0?(c>=m?'Se descuenta todo el próximo pago.':`Se termina de descontar en ${Math.ceil(m/c)} meses.`):'Cada mes, al pagarle, se descuenta la cuota hasta que termine.';
+  const n=m>0&&c>0?Math.ceil(m/c):0,desde=S.prDesde||mesMas(mesActual(),1);
+  el.textContent=n?(n===1?'Se paga en una sola cuota.':`${n} cuotas: termina en ${fMes(mesMas(desde,n-1))}.`):'La cuota se anota sola el día 1 de cada mes. No se resta de los extras: es solo para llevar la cuenta.';
 }
 
 /* ---------- ajustes ---------- */
@@ -716,10 +725,7 @@ function vAjustes(V){
   <section class="card"><h2>${ico('persona')}Empleados</h2>
     ${(V.empleados||[]).map(e=>`<div class="emp">
       <label class="campo"><span>Nombre</span><input class="text" data-ch="emp" data-k="n" data-id="${e.id}" value="${esc(e.n)}" autocomplete="off"></label>
-      <div class="dos">
-        <label class="campo"><span>Sueldo al mes</span><input class="text num" inputmode="decimal" data-ch="emp" data-k="sueldo" data-id="${e.id}" value="${e.sueldo||''}" placeholder="$ 0"></label>
-        <label class="campo"><span>Sale a las</span><input class="text" type="time" data-ch="emp" data-k="salida" data-id="${e.id}" value="${esc(e.salida)}"></label>
-      </div>
+      <label class="campo"><span>Hora normal de salida</span><input class="text" type="time" data-ch="emp" data-k="salida" data-id="${e.id}" value="${esc(e.salida)}"></label>
       <p class="clave-emp">Clave: <b class="num">${esc(e.clave)}</b></p>
       <div class="btns">
         <button class="btn" data-act="emp-mensaje" data-id="${e.id}">${ico('compartir')}Mandar clave</button>
@@ -729,10 +735,7 @@ function vAjustes(V){
   </section>
   <section class="card owner"><h2>${ico('mas')}Nuevo empleado</h2>
     <label class="campo"><span>Nombre</span><input class="text" id="neNombre" autocomplete="off"></label>
-    <div class="dos">
-      <label class="campo"><span>Sueldo al mes</span><input class="text num" id="neSueldo" inputmode="decimal" placeholder="$ 0" autocomplete="off"></label>
-      <label class="campo"><span>Sale a las</span><input class="text" type="time" id="neSalida" value="17:00"></label>
-    </div>
+    <label class="campo"><span>Hora normal de salida</span><input class="text" type="time" id="neSalida" value="17:00"></label>
     <button class="btn owner wide grande" data-act="emp-agregar">${ico('listo')}Agregar</button>
     <p class="small">La app le crea una clave de 4 números. Se la mandas con "Mandar clave".</p>
   </section>
@@ -769,6 +772,7 @@ function sheetHtml(V){
     return abre('tecla',T.titulo,`<h2>${ico(h?'reloj':'billete')}${esc(T.titulo)}</h2>
       <div class="tecla-num num">${h?'':'$ '}${esc((T.val||'0').replace('.',','))}${h?' h':''}</div>
       ${h&&+T.val>0?`<p class="small centro">= ${fHoras(+T.val)}</p>`:''}
+      ${T.ayuda?`<p class="small centro">${esc(T.ayuda)}</p>`:''}
       <div class="teclado">${['1','2','3','4','5','6','7','8','9','.','0'].map(k=>`<button data-act="tecla" data-k="${k}">${k==='.'?',':k}</button>`).join('')}<button data-act="tecla-borrar" aria-label="Borrar">⌫</button></div>
       <div class="btns"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn primary grande" data-act="tecla-listo">${ico('listo')}Listo</button></div>`);
   }
@@ -869,7 +873,6 @@ function compartir(t){
 
 /* ---------- acciones ---------- */
 const regDe=id=>(vista()||{regs:[]}).regs.find(r=>r.id===id);
-const pagoDeK=k=>{const V=vista(),P=(V.pagar||[]).find(x=>x.t+'|'+x.mes===k);return P?calcPago(P):null};
 const A={
   tab:(b,id)=>{S.tab=id;S.ajustes=false;scrollTo(0,0)},
   ajustes:()=>{S.ajustes=true;scrollTo(0,0)},
@@ -923,21 +926,13 @@ const A={
     S.rechazar=null;const e=hacer('revisar',{ref:id,ok:false,motivo:m});toast('No aprobado'+(m?': '+m:'.'),[e])},
   'rev-horas':(b,id)=>{const r=regDe(id);if(!r)return;S.teclado={para:'horas',id,val:'',titulo:`Horas extra de ${vista().nomT[r.t]||''} (anotó ${fHoras(r.horas)})`}},
   'rev-cambiar':(b,id)=>{const r=regDe(id);if(!r||!r.rev)return;deshacer(r.rev);toast('Volvió a "Por revisar".')},
-  /* pagar */
-  'pago-sueldo':(b,k)=>{const c=pagoDeK(k);if(!c)return;S.teclado={para:'sueldo',k,val:'',titulo:`Sueldo de ${c.n} en ${nomMes(c.mes).toLowerCase()} (es ${plata(c.sueldoBase||c.sueldo)})`}},
-  'pago-cuota':(b,k)=>{const c=pagoDeK(k);if(!c)return;S.teclado={para:'cuota',k,val:'',titulo:`Descuento del préstamo de ${c.n} (debe ${plata(c.saldo)})`}},
-  pagar:(b,k)=>{
-    const c=pagoDeK(k);if(!c||c.nada)return;
-    if(!b.dataset.si){S.confirm='pagar:'+k;return}
-    hacer('pago',{t:c.t,mes:c.mes,sueldo:c.sueldo,cuota:c.cuota});delete S.ajPago[k];
-    toast(`Pago a ${c.n} anotado: ${plata(c.monto)}.`);
-  },
-  'copiar-detalle':(b,k)=>{const c=pagoDeK(k);if(!c)return;const T=vista().tarifa;
-    compartir(textoPago(c.n,c.mes,lineasPago({sueldo:c.sueldo,horas:c.horas,th:T.hora,vHoras:c.vHoras,dias:c.dias,td:T.dia,vDias:c.vDias,dorm:c.dorm,tn:T.dormida,vDorm:c.vDorm,nTrans:c.nTrans,transporte:c.transporte,nOtros:c.nOtros,otros:c.otros,cuota:c.cuota}),c.monto))},
-  'copiar-pago':(b,id)=>{const V=vista(),p=(V.pagos||[]).find(x=>x.id===id);if(p)compartir(textoPago(V.nomT[p.t]||'',p.mes,lineasPago(p),p.monto))},
-  'deshacer-pago':(b,id)=>{if(!b.dataset.si){S.confirm='deshacer-pago:'+id;return}deshacer(id);toast('Pago deshecho: vuelve a estar por pagar.')},
+  /* pagar: solo mandar el detalle */
+  'copiar-detalle':(b,t)=>{const V=vista(),c=(V.pagar||[]).find(x=>x.t===t);if(c)compartir(textoPago(c.n,c.mes,lineasMes(c,V.tarifa),c.total))},
   /* préstamos */
   'pr-t':(b,id)=>{S.prT=id},
+  'pr-desde':b=>{S.prDesde=mesMas(S.prDesde||mesMas(mesActual(),1),+b.dataset.m)},
+  'pr-cuota':(b,id)=>{const p=(vista().prestamos||[]).find(x=>x.id===id);if(!p)return;const m=b.dataset.mes;
+    S.teclado={para:'cuota-pr',id,mes:m,val:'',titulo:`Cuota de ${p.n||''} del ${fMes1(m)}`,ayuda:`Lo normal: ${plata(p.cuota)}. Escribe 0 si ese mes no se descontó.`}},
   prestar:()=>{
     const V=vista(),g=i=>document.getElementById(i),t=(V.empleados||[]).some(e=>e.id===S.prT)?S.prT:null;
     const m=r2((g('prMonto')||{}).value),c=r2((g('prCuota')||{}).value),nota=((g('prNota')||{}).value||'').trim();
@@ -945,20 +940,19 @@ const A={
     if(!(m>0))return toast('Escribe cuánto le prestas.');
     if(!(c>0))return toast('Escribe cuánto se le descuenta cada mes.');
     ['prMonto','prCuota','prNota'].forEach(i=>{const el=g(i);if(el){el.value='';borrar.add(i)}});
-    const e=hacer('prestamo',{t,monto:m,cuota:Math.min(c,m),fecha:hoy(),nota});S.prT=null;
+    const e=hacer('prestamo',{t,monto:m,cuota:Math.min(c,m),desde:S.prDesde||mesMas(mesActual(),1),fecha:hoy(),nota});S.prT=null;S.prDesde=null;
     toast(`Préstamo de ${plata(m)} a ${V.nomT[t]||''} anotado.`,[e]);
   },
   'quitar-prestamo':(b,id)=>{if(!b.dataset.si){S.confirm='quitar-pr:'+id;return}deshacer(id);toast('Préstamo quitado.')},
   /* empleados */
   'emp-agregar':()=>{
     const V=vista(),g=i=>document.getElementById(i);
-    const n=((g('neNombre')||{}).value||'').trim(),sv=((g('neSueldo')||{}).value||'').trim(),salida=(g('neSalida')||{}).value||'17:00';
+    const n=((g('neNombre')||{}).value||'').trim(),salida=(g('neSalida')||{}).value||'17:00';
     if(!n)return toast('Escribe el nombre del empleado.');
-    if(sv&&!(+sv>=0))return toast('El sueldo tiene que ser un número.');
     if(minutos(salida)===null)return toast('Pon la hora normal de salida.');
     const clave=genClave(V),id='t'+uid();
-    hacer('empleado',{id,n,clave,sueldo:r2(sv),salida});
-    ['neNombre','neSueldo'].forEach(i=>{const el=g(i);if(el){el.value='';borrar.add(i)}});
+    hacer('empleado',{id,n,clave,salida});
+    ['neNombre'].forEach(i=>{const el=g(i);if(el){el.value='';borrar.add(i)}});
     toast(`${n} agregado. Su clave es ${clave}.`);
   },
   'emp-mensaje':(b,id)=>{const e=(vista().empleados||[]).find(x=>x.id===id);if(e)compartir(mensajeClave(e))},
@@ -971,7 +965,7 @@ const A={
   'tecla-listo':()=>{
     const T=S.teclado;if(!T)return;const v=r2(parseFloat(T.val||'0'));
     if(T.para==='monto'){S.form&&(S.form.monto=v)}
-    else if(T.para==='sueldo'||T.para==='cuota'){(S.ajPago[T.k]=S.ajPago[T.k]||{})[T.para]=v}
+    else if(T.para==='cuota-pr'){const e=hacer('cuota',{ref:T.id,mes:T.mes,monto:v});toast(`Cuota del ${fMes1(T.mes)}: ${plata(v)}.`,[e])}
     else if(T.para==='horas'){if(!(v>0&&v<=24))return toast('Escribe las horas, por ejemplo 2,5.');const e=hacer('revisar',{ref:T.id,ok:true,horas:v});toast(`Aprobado con ${fHoras(v)}.`,[e])}
     S.teclado=null;
   },
@@ -1003,7 +997,6 @@ document.addEventListener('change',e=>{
   else if(k==='emp'){
     const c=el.dataset.k;
     if(c==='n'&&v.trim())hacer('empleado',{id,n:v.trim()});
-    else if(c==='sueldo'&&v!==''&&+v>=0)hacer('empleado',{id,sueldo:r2(v)});
     else if(c==='salida'&&minutos(v)!==null)hacer('empleado',{id,salida:v});
     else render();
   }
